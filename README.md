@@ -1,6 +1,3 @@
-
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Liwer: lyrics on every window" xmlns:c2pa="http://c2pa.org/manifest">
-[https://img.shields.io/github/v/release/sonkero/Liwer?style=flat-square&color=00e5a0](https://img.shields.io/github/v/release/sonkero/Liwer?style=flat-square&color=00e5a0)
 <p align="center">
   <a href="https://github.com/sonkero/Liwer/releases/latest"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
@@ -12,8 +9,8 @@
 <p align="center">
   <img src="https://img.shields.io/github/v/release/sonkero/Liwer?include_prereleases&style=flat-square&color=00e5a0" alt="Latest release">
   <img src="https://img.shields.io/github/license/sonkero/Liwer?style=flat-square&color=00e5a0" alt="License">
-  <img src="https://img.shields.io/badge/Windows-10%2F11-0078d4?style=flat-square" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
 </p>
 
 **Liwer** is a lightweight lyric overlay for Windows. It displays synced lyrics above your other windows, so you can listen to music while gaming, watching videos, or working.
@@ -48,6 +45,7 @@ Press **Esc** to quit. Settings are stored in `%APPDATA%\Liwer\config.json`.
 ## Run from source
 
 **Requirements:** Windows 10/11 and Python 3.10+.
+
 ```powershell
 pip install requests pystray pillow
 
@@ -55,7 +53,3 @@ pip install requests pystray pillow
 pip install pykakasi pypinyin korean-romanizer
 
 python lyrics_everywhere.py
-```
-## License
-
-Distributed under the [MIT License](LICENSE).
