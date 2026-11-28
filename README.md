@@ -68,14 +68,6 @@ python lyrics_everywhere.py
 
 Keep the `ui/` folder, `media_session.ps1`, and `assets/` folder next to the script.
 
-To build the executables:
-
-```powershell
-python -m PyInstaller --noconfirm --clean Liwer.spec
-python -m PyInstaller --noconfirm --clean Liwer-Setup.spec
-```
-Press **Esc** to quit. Your settings are saved automatically.
-
 ## Notes
 
 - Some lyric and translation sources use unofficial endpoints and may change or be rate-limited.
