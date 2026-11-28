@@ -40,7 +40,7 @@
     <text x="1120" y="250" font-size="110">♫</text>
   </g>
 
-<p align="center"> <img width="512" height="512" alt="logo" src="https://github.com/user-attachments/assets/99ed1beb-47c5-49cc-8b15-f03cb31de665" /> </p>
+<p align="center"> <img width="128" height="128" alt="logo" src="https://github.com/user-attachments/assets/99ed1beb-47c5-49cc-8b15-f03cb31de665" /> </p>
 Liwer
 
 A transparent lyric overlay for Windows. Liwer shows synced lyrics as a single subtitle-style line that floats above every window. Watch a video, play a game, or work while your music plays, with no app window covering your screen.
