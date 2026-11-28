@@ -57,3 +57,7 @@ pip install requests pystray pillow
 pip install pykakasi pypinyin korean-romanizer
 
 python lyrics_everywhere.py
+
+## License
+
+Distributed under the [MIT License](LICENSE).
