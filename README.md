@@ -49,7 +49,6 @@ Press **Esc** to quit. Settings are stored in `%APPDATA%\Liwer\config.json`.
 ## Run from source
 
 **Requirements:** Windows 10/11 and Python 3.10+.
-
 ```powershell
 pip install requests pystray pillow
 
@@ -57,7 +56,7 @@ pip install requests pystray pillow
 pip install pykakasi pypinyin korean-romanizer
 
 python lyrics_everywhere.py
-
+```
 ## License
 
 Distributed under the [MIT License](LICENSE).
