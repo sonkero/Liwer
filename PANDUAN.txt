@@ -1,4 +1,4 @@
-LIWER v2.0
+LIWER v1.0
 
 Cara pakai:
 1. Jalankan Liwer dari Start Menu atau shortcut di Desktop.
