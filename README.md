@@ -1,6 +1,7 @@
 <p align="center">
-  <img width="746" height="334" alt="demo-ezgif com-crop" src="https://github.com/user-attachments/assets/7d97a4f7-fb8a-43d5-85a0-05eddbf51158" />
+  <img width="346" height="330" alt="demo-ezgif com-crop" src="https://github.com/user-attachments/assets/7d97a4f7-fb8a-43d5-85a0-05eddbf51158" />
 </p>
+
 <p align="center">
   <a href="https://github.com/sonkero/Liwer/releases/latest"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
