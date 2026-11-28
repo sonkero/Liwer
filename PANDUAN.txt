@@ -1,0 +1,15 @@
+LIWER v2.0
+
+Cara pakai:
+1. Jalankan Liwer dari Start Menu atau shortcut di Desktop.
+2. Klik kanan ikon Liwer di system tray (dekat jam) untuk Settings,
+   Hide/Show, Minimize, atau Quit.
+3. Di Settings bisa ganti bahasa UI, ukuran font, Plain Line, dan mode
+   terjemahan (Indonesia <-> Inggris, auto-detect).
+
+Catatan:
+- butuh koneksi internet untuk lirik dan terjemahan.
+- overlay otomatis hilang saat fullscreen game aktif, balik lagi di desktop.
+- pengaturan tersimpan di %APPDATA%\Liwer\config.json
+- uninstall: Settings/Apps > Liwer > Uninstall, atau jalankan
+  Uninstall-Liwer.exe dari folder instalasi.
