@@ -1,4 +1,7 @@
 <p align="center">
+  <video src="docs/demo.mp4" width="800" controls></video>
+</p>
+<p align="center">
   <a href="https://github.com/msskaksmkasdasd/Liwer/releases/latest"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
   <a href="#how-to-use">How to use</a> ·
