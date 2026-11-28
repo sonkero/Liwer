@@ -7,9 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/sonkero/Liwer?include_prereleases&style=flat-square&color=00e5a0" alt="Latest release">
-  <img src="https://img.shields.io/github/license/sonkero/Liwer?style=flat-square&color=00e5a0" alt="License">
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 | 11">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 / 11">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
 </p>
 
