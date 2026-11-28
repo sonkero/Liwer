@@ -8,7 +8,7 @@ import winreg
 from pathlib import Path
 
 APP = "Liwer"
-VERSION = "2.0"
+VERSION = "1.0"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Liwer"
 
 
