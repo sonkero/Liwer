@@ -1,6 +1,6 @@
 
-
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-label="Liwer: lyrics on every window" xmlns:c2pa="http://c2pa.org/manifest">
+
 <p align="center">
   <a href="https://github.com/sonkero/Liwer/releases/latest"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
