@@ -32,19 +32,7 @@
   <text x="72" y="244" fill="#e8e8f4" font-family="'Segoe UI Variable Text', 'Segoe UI', Arial, sans-serif" font-size="30">Synced lyrics, floating over every window.</text>
   <text x="72" y="284" fill="#9a9ab5" font-family="'Segoe UI Variable Text', 'Segoe UI', Arial, sans-serif" font-size="20">Word-by-word sync · Translation · Romanization · 10 animations</text>
 
-  <!-- mock overlay strip -->
-  <g>
-    <rect x="72" y="326" width="1136" height="58" rx="14" fill="#07070d" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.08"/>
-    <g font-family="Consolas, 'Cascadia Mono', monospace" font-size="26" font-weight="700">
-      <text x="118" y="364" fill="#70d6ff">Pray</text>
-      <text x="196" y="364" fill="#70d6ff">that</text>
-      <text x="274" y="364" fill="#70d6ff">I</text>
-      <text x="312" y="364" fill="#70d6ff">still</text>
-      <text x="402" y="364" fill="#70d6ff">have</text>
-      <text x="494" y="364" fill="#70d6ff">it</text>
-      <text x="546" y="364" fill="#70d6ff" opacity="0.55" transform="translate(0,-7)">in</text>
-      <text x="600" y="364" fill="#70d6ff" opacity="0.22" transform="translate(0,-14)">me</text>
-    </g>
+  
 
   <!-- decorative notes -->
   <g fill="#ffffff" fill-opacity="0.07" font-family="'Segoe UI Symbol', Arial, sans-serif">
