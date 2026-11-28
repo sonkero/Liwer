@@ -1,4 +1,4 @@
-<p align="center"><video src="docs/demo.gif" width="800" controls></video></p>
+<p align="center"><video src="https://github.com/user-attachments/assets/9a6cd28f-680d-4102-99dd-b1b5e26d7d43" </p>
 <p align="center">
   <a href="https://github.com/msskaksmkasdasd/Liwer/releases/latest"><strong>Download</strong></a> ·
   <a href="#features">Features</a> ·
