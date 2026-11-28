@@ -40,7 +40,7 @@
     <text x="1120" y="250" font-size="110">♫</text>
   </g>
 
-<p align="center"> <img src="docs/banner.svg" alt="Liwer: synced lyrics, floating over every window" width="100%"> </p> <p align="center"> <a href="https://github.com/msskaksmkasdasd/Liwer/releases/latest"><b>Download</b></a> · <a href="#features">Features</a> · <a href="#how-it-works">How it works</a> · <a href="#settings">Settings</a> · <a href="#run-from-source">Run from source</a> · <a href="#bahasa-indonesia">Bahasa Indonesia</a> </p> <p align="center"> <a href="https://github.com/msskaksmkasdasd/Liwer/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/msskaksmkasdasd/Liwer?style=flat-square&color=00ff88"></a> <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4?style=flat-square"> <img alt="Python" src="https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square"> <img alt="Made with Tkinter" src="https://img.shields.io/badge/ui-Tkinter-70d6ff?style=flat-square"> </p>
+<p align="center"> <img width="512" height="512" alt="logo" src="https://github.com/user-attachments/assets/99ed1beb-47c5-49cc-8b15-f03cb31de665" /> </p>
 Liwer
 
 A transparent lyric overlay for Windows. Liwer shows synced lyrics as a single subtitle-style line that floats above every window. Watch a video, play a game, or work while your music plays, with no app window covering your screen.
