@@ -24,4 +24,36 @@ Get the latest version from **[GitHub Releases](https://github.com/sonkero/Liwer
 | Version | File | Description |
 | :--- | :--- | :--- |
 | **Installer** | `Liwer-Setup.exe` | Installs Liwer and creates shortcuts |
-| **Portable** | `LyricsEverywhere-Portable.exe` |
+| **Portable** | `LyricsEverywhere-Portable.exe` | Run directly, no installation needed |
+
+Python is not required. Windows SmartScreen may show a warning because the app is not code-signed.
+
+## Features
+
+- **Automatic detection** — detects tracks through Windows media sessions (SMTC), including Spotify, Metrolist Desktop, and YouTube in a browser.
+- **Synced lyrics** — word-by-word timing when available, with timing estimation as a fallback.
+- **Multiple lyric sources** — LRCLIB, lrc.red, BetterLyrics, NetEase, and KuGou.
+- **10 animations** — including **Word Drop**, where each word drops into place as it is sung.
+- **Translation & romanization** — English / Indonesian translations, plus romaji, pinyin, and romanized Hangul for CJK lyrics.
+- **Personalization** — fonts, colors, opacity, position, per-song offset, click-through mode, and auto-dodge.
+
+## How to use
+
+1. Download either the installer or portable build from [Releases](https://github.com/sonkero/Liwer/releases/latest).
+2. Install Liwer or run the portable executable directly.
+3. Play music in a supported player. Liwer detects the track and shows synced lyrics.
+4. Right-click the overlay for quick options, or click the tray icon to open the control panel.
+
+Press **Esc** to quit. Settings are stored in `%APPDATA%\Liwer\config.json`.
+
+## Run from source
+
+**Requirements:** Windows 10/11 and Python 3.10+.
+
+```powershell
+pip install requests pystray pillow
+
+# Optional: offline romanization
+pip install pykakasi pypinyin korean-romanizer
+
+python lyrics_everywhere.py
