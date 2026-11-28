@@ -45,8 +45,6 @@
       <text x="546" y="364" fill="#70d6ff" opacity="0.55" transform="translate(0,-7)">in</text>
       <text x="600" y="364" fill="#70d6ff" opacity="0.22" transform="translate(0,-14)">me</text>
     </g>
-    <text x="1180" y="362" fill="#9a9ab5" font-family="Consolas, 'Cascadia Mono', monospace" font-size="14" text-anchor="end">Hindia — letdown</text>
-  </g>
 
   <!-- decorative notes -->
   <g fill="#ffffff" fill-opacity="0.07" font-family="'Segoe UI Symbol', Arial, sans-serif">
