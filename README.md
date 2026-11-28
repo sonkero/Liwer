@@ -38,7 +38,6 @@ Python is not required. Windows SmartScreen may show a warning because the app i
 3. Play music in a supported player. Liwer detects the track and shows synced lyrics.
 4. Right-click the overlay for quick options, or click the tray icon to open the control panel.
 
-Press **Esc** to quit. Settings are stored in `%APPDATA%\Liwer\config.json`.
 
 ## Run from source
 
