@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import colorchooser, font as tkfont
+from tkinter import colorchooser, font as tkfont, ttk
 from urllib.parse import quote
 import ctypes
 import ctypes.wintypes
@@ -37,6 +37,7 @@ from ui.widgets import (
     Entry,
     OptionMenu,
     PillButton,
+    RoundedButton,
     Scale,
     section_header,
     SettingRow,
@@ -62,6 +63,13 @@ def _enable_dpi_awareness():
 
 
 _enable_dpi_awareness()
+
+# --- Linux backend (MPRIS / X11 / fontconfig); Windows pakai jalur aslinya ---
+IS_WIN = sys.platform == "win32"
+if not IS_WIN:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import platform_linux as _pl
+UI_FONT = "Segoe UI Variable Text" if IS_WIN else "Sans"
 
 # --- optional: requests (fallback ke urllib kalau ga ada) ---
 try:
@@ -247,6 +255,15 @@ def translate_text(text, target):
             time.sleep(0.2)  # one quick retry for a transient hiccup
     return None
 
+# PIL dipisah dari pystray: tray bisa nggak ada di Linux, tapi Word Drop /
+# Scramble tetap butuh PIL.
+try:
+    from PIL import (Image as PILImage, ImageDraw as PILImageDraw,
+                     ImageFont as PILImageFont, ImageTk as PILImageTk)
+    PIL_AVAILABLE = True
+except Exception:
+    PIL_AVAILABLE = False
+
 # --- optional: system tray icon (hidden-icons area near the clock) ---
 try:
     import pystray
@@ -285,6 +302,8 @@ def resource_path(name):
 # Config
 # ---------------------------------------------------------------------------
 def _default_config_path():
+    if not IS_WIN:
+        return os.path.join(_pl.config_dir(), "config.json")
     if getattr(sys, "frozen", False):
         appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
         folder = os.path.join(appdata, "Liwer")
@@ -320,7 +339,7 @@ CONFIG_FILE = _default_config_path()
 # stays at 0 so other users see a neutral offset.
 HIDDEN_PLAYBACK_OFFSET_MS = -120
 DEFAULT_CONFIG = {
-    "font_family": "Segoe UI Variable Text",
+    "font_family": UI_FONT,
     "font_size": 14,
     "font_weight": "bold",
     "plain_font_size": 10,
@@ -347,6 +366,8 @@ DEFAULT_CONFIG = {
     "animation_speed": 12,
     "auto_dodge": False,
     "show_control_panel": True,
+    "friends": {},  # name -> last shared {"title", "artist", "line"}
+    "chats": {},    # name -> [{"from", "text"}] (local only, no server)
     "ui_theme": "Light",  # Settings / control panel palette ("Light", "Mono" or "Dark")
 }
 
@@ -354,6 +375,8 @@ DEFAULT_CONFIG = {
 # stay in English internally; the UI translates labels and maps them back.
 UI_TEXT_ID = {
     "Control panel": "Panel kontrol",
+    "Play": "Putar",
+    "Friends": "Teman",
     "Settings / Opacity": "Pengaturan / Opasitas",
     "Toggle Random Colors": "Ganti warna acak",
     "Toggle Plain Line": "Tampilkan/sembunyikan baris polos",
@@ -418,6 +441,19 @@ UI_TEXT_ID = {
     "Minimize to tray": "Minimalkan ke tray",
     "Quit": "Keluar",
     "Show this panel on startup": "Tampilkan panel ini saat mulai",
+    "Add friend": "Tambah teman",
+    "Remove": "Hapus",
+    "Send current track": "Kirim lagu ini",
+    "Copy title": "Salin judul",
+    "Send": "Kirim",
+    "Chat is stored locally on this device.": "Chat disimpan lokal di perangkat ini.",
+    "No friends yet": "Belum ada teman",
+    "Add a name above to start chatting.": "Tambahkan nama di atas untuk mulai chat.",
+    "Same song as you!": "Lagu yang sama kayak lu!",
+    "Same artist": "Artis yang sama",
+    "No shared track yet": "Belum ada lagu yang dikirim",
+    "Play a song first": "Putar lagu dulu",
+    "You": "Kamu",
     "Open control panel": "Buka panel kontrol",
     "Show / Hide lyrics": "Tampilkan / Sembunyikan lirik",
     "Quit Liwer": "Keluar dari Liwer",
@@ -443,8 +479,7 @@ PLAIN_FADE_START = PLAIN_THEMES["Light"]["fade"]
 PLAIN_FADE_STEPS = 3
 PLAIN_FADE_DELAY = 8  # ~24ms total: settled before the main lyric finishes arriving
 WD_FALL_START = -8  # px above rest; -22 used to cross into the plain line
-PANEL_WIDTH = 330  # control panel content width (px); the button rows fill it
-PANEL_FONT = "Segoe UI Variable Text"
+PANEL_FONT = UI_FONT
 PANEL_TITLE_FONT = (PANEL_FONT, 12, "bold")
 PANEL_BTN_PRIMARY = (PANEL_FONT, 10, "bold")  # Settings / Play-Pause / Skip
 PANEL_BTN_SECONDARY = (PANEL_FONT, 10)
@@ -499,6 +534,8 @@ FONT_CHOICES = [
     "Arial",
     "Consolas",
 ]
+if not IS_WIN:
+    FONT_CHOICES = list(_pl.LINUX_FONT_CHOICES)
 
 # Scramble animation: characters that churn before settling into place.
 SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*?"
@@ -664,6 +701,11 @@ def load_config():
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
                 user = json.load(f)
             cfg.update(user)
+            if not IS_WIN:  # nama font Windows-only -> alias fontconfig
+                win_only = {"Segoe UI Variable Text": "Sans", "Segoe UI": "Sans",
+                            "Bahnschrift": "Sans", "Trebuchet MS": "Sans",
+                            "Calibri": "Sans", "Arial": "Sans", "Consolas": "Monospace"}
+                cfg["font_family"] = win_only.get(cfg.get("font_family"), cfg.get("font_family"))
             if cfg.get("plain_line_mode") == "EN → Indonesian":  # old setting name
                 cfg["plain_line_mode"] = "Translate → Indonesian"
     except Exception:
@@ -1356,6 +1398,9 @@ class MediaReader:
             if self._running:
                 time.sleep(5)
 
+if not IS_WIN:
+    MediaReader = _pl.MediaReader  # MPRIS via playerctl
+
 # ---------------------------------------------------------------------------
 # Win32 helpers
 # ---------------------------------------------------------------------------
@@ -1411,7 +1456,8 @@ def get_work_area(fallback_w=0, fallback_h=0):
     return 0, 0, fallback_w, fallback_h
 
 
-_ENUMWINDOWS_PROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+_ENUMWINDOWS_PROC = (ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+                     if IS_WIN else None)
 
 
 def get_occupied_rects(skip_hwnd=0):
@@ -1476,6 +1522,16 @@ def find_overlay_hwnd(w, h, title="Liwer"):
     return match[0]
 
 
+if not IS_WIN:
+    set_click_through = _pl.set_click_through
+    hide_from_taskbar = _pl.hide_from_taskbar
+    get_work_area = _pl.get_work_area
+    get_occupied_rects = _pl.get_occupied_rects
+
+    def find_overlay_hwnd(w, h, title="Liwer"):
+        return 0
+
+
 def overlap_area(a, b):
     x = max(0, min(a[2], b[2]) - max(a[0], b[0]))
     y = max(0, min(a[3], b[3]) - max(a[1], b[1]))
@@ -1500,6 +1556,8 @@ def edges_from_image(shot, scale=2):
 
 def grab_screen_edges():
     """(edge map, scale, origin_x, origin_y) of the whole desktop, or None."""
+    if not IS_WIN:
+        return _pl.grab_screen_edges(edges_from_image)
     try:
         from PIL import ImageGrab
         user32 = ctypes.windll.user32
@@ -1559,23 +1617,25 @@ class LyricsOverlay:
             return None
 
     def _rebuild_ui_windows(self):
-        """Re-create the control panel / settings so they pick up a new
-        language or palette, in the same place and with the same track text."""
+        """Re-create the unified panel so it picks up a new language or palette."""
         panel_pos = (self._window_pos(self.panel_win)
                      if self.panel_win is not None and self.panel_win.winfo_exists() else None)
-        settings_pos = (self._window_pos(self.settings_win)
-                        if self.settings_win is not None and self.settings_win.winfo_exists() else None)
+        tab = None
+        if (self.panel_notebook is not None and self.panel_notebook.winfo_exists()):
+            try:
+                tab = self.panel_notebook.index(self.panel_notebook.select())
+            except tk.TclError:
+                tab = None
         if self.panel_win is not None:
             self._close_panel()
             self._open_control_panel()
             if panel_pos:
                 self.panel_win.geometry(f"+{panel_pos[0]}+{panel_pos[1]}")
-        if self.settings_win is not None:
-            self._close_settings()
-            self._keep_settings_pos = settings_pos
-            self._open_settings()
-            if settings_pos:
-                self.settings_win.geometry(f"+{settings_pos[0]}+{settings_pos[1]}")
+            if tab is not None and self.panel_notebook is not None:
+                try:
+                    self.panel_notebook.select(tab)
+                except tk.TclError:
+                    pass
 
     def _apply_ui_theme(self, name):
         """Switch the Settings/control-panel palette live."""
@@ -1600,8 +1660,9 @@ class LyricsOverlay:
         self._fetch_generation = 0
         self.visible = True
         self.click_through = self.cfg.get("click_through", True)
-        self.settings_win = None
+        self.settings_win = None  # kept for older callers; Settings is a panel tab now
         self.panel_win = None
+        self.panel_notebook = None
         self.panel_track_var = None
         self.dragging = False
         self.drag_x = 0
@@ -1632,7 +1693,8 @@ class LyricsOverlay:
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.configure(bg=TRANSPARENT_COLOR)
-        self.root.attributes("-transparentcolor", TRANSPARENT_COLOR)
+        if IS_WIN:
+            self.root.attributes("-transparentcolor", TRANSPARENT_COLOR)
         self.root.attributes("-alpha", self.cfg.get("opacity", 0.98))
         self.root.withdraw()
 
@@ -1764,6 +1826,10 @@ class LyricsOverlay:
         hide_from_taskbar(hwnd)
         if self.click_through:
             set_click_through(hwnd, True)
+        if not IS_WIN:
+            # X11 nggak punya -transparentcolor: potong window ke kotak teks.
+            self._shape = _pl.ShapeUpdater(self.root, self.canvas, TRANSPARENT_COLOR)
+            self._shape.start()
         self._place_window(x, y, win_w, win_h)
         # Tk can re-apply geometry when the mainloop starts; reassert once.
         self.root.after(300, lambda: self._place_window(x, y, win_w, win_h))
@@ -1788,7 +1854,7 @@ class LyricsOverlay:
                 pass
 
     def _init_fonts(self):
-        family = self.cfg.get("font_family", "Segoe UI Variable Text")
+        family = self.cfg.get("font_family", UI_FONT)
         size = self.cfg.get("font_size", 14)
         weight = self.cfg.get("font_weight", "bold")
         plain_size = max(8, int(self.cfg.get("plain_font_size", 10)))
@@ -1799,7 +1865,7 @@ class LyricsOverlay:
             self.font_track = tkfont.Font(family=family, size=max(7, size - 7))
             self.font_plain = tkfont.Font(family=family, size=plain_size, weight="normal")
         except Exception:
-            family = "Segoe UI"
+            family = "Segoe UI" if IS_WIN else "Sans"
             self.font_active = tkfont.Font(family=family, size=size, weight=weight)
             self.font_track = tkfont.Font(family=family, size=max(7, size - 7))
             self.font_plain = tkfont.Font(family=family, size=plain_size, weight="normal")
@@ -2264,9 +2330,10 @@ class LyricsOverlay:
         try:
             enabled = bool(self.cfg.get("auto_dodge", False))
             hwnd = int(self.root.frame(), 16)
-            # Settings window overlaps the chosen spot while the user is picking
+            # The Settings tab overlaps the chosen spot while the user is picking
             # a preset; never let dodge fight that manual choice.
-            if self.settings_win is not None and self.settings_win.winfo_exists():
+            if (self.panel_win is not None and self.panel_win.winfo_exists()
+                    and self.panel_win.state() != "withdrawn"):
                 self.auto_dodge_pause_until = time.time() + 1
             elif enabled and time.time() >= self.auto_dodge_pause_until:
                 rects = get_occupied_rects(hwnd)
@@ -2290,6 +2357,11 @@ class LyricsOverlay:
     def _keep_topmost(self):
         """Apps can bury a topmost window; re-assert it so lyrics stay visible."""
         self.root.attributes("-topmost", True)
+        if not IS_WIN:
+            try:
+                self.root.lift()
+            except Exception:
+                pass
         self.root.after(500, self._keep_topmost)
 
     def _build_menu(self):
@@ -2297,7 +2369,7 @@ class LyricsOverlay:
             self.menu.destroy()
         self.menu = tk.Menu(self.root, tearoff=0, bg="#12121a", fg="#ffffff",
                             activebackground="#202030", activeforeground="#00ff88",
-                            font=("Segoe UI", 10))
+                            font=("Segoe UI" if IS_WIN else "Sans", 10))
 
         # Font sub-menu
         self.font_menu = tk.Menu(self.menu, tearoff=0, bg="#12121a", fg="#ffffff",
@@ -2341,33 +2413,24 @@ class LyricsOverlay:
             self._open_control_panel()
 
     def _close_settings(self):
-        if self.settings_win is not None:
-            self.settings_win.destroy()
-            self.settings_win = None
-            self.auto_dodge_var = None
+        # Settings is a tab now; "Close" means close the unified panel.
+        self.auto_dodge_var = None
+        self._close_panel()
 
     def _open_settings(self):
-        if self.settings_win is not None and self.settings_win.winfo_exists():
-            self.settings_win.deiconify()
-            self.settings_win.lift()
-            self.settings_win.focus_force()
-            return
+        """Open the unified panel on the Settings tab (no second window)."""
+        was_open = self.panel_win is not None and self.panel_win.winfo_exists()
+        self._open_control_panel()
+        if self.panel_notebook is not None:
+            self.panel_notebook.select(self._settings_tab_index)
+        if not was_open and self.panel_win is not None:
+            self.panel_win.deiconify()
+            self.panel_win.lift()
+            self.panel_win.focus_force()
 
-        win = tk.Toplevel(self.root)
-        self.settings_win = win
-        win.title("Liwer - " + self.tr("Settings"))
-        win.configure(bg=T.BG_APP)
-        win.resizable(False, False)
-        # Keep it out of the way: taskbar click brings it forward when needed.
-        win.attributes("-topmost", False)
-        win.protocol("WM_DELETE_WINDOW", self._close_settings)
-
-        sw = self.root.winfo_screenwidth()
-        sh = self.root.winfo_screenheight()
-        win.geometry(f"+{max(0, sw // 2 - 210)}+{max(0, sh // 2 - 300)}")
-
+    def _build_settings_tab(self, parent, win):
         # One scrolling card instead of a raw grid — looks like a real settings app.
-        container = tk.Frame(win, bg=T.BG_APP)
+        container = tk.Frame(parent, bg=T.BG_APP)
         container.pack(fill=tk.BOTH, expand=True, padx=T.PAD, pady=T.PAD)
         container.columnconfigure(0, weight=1)
 
@@ -2403,16 +2466,15 @@ class LyricsOverlay:
                      font=T.FONT_UI_SMALL, width=6, anchor="e").pack(side="right", padx=(0, 8))
             # Right cell: exactly the dropdown's width and pinned to the same right
             # edge, so slider and dropdowns start and end on the same x.
-            box = tk.Frame(inner, bg=T.SURFACE, width=control_width)
-            box.pack_propagate(False)  # keep the menu-matched width, don't hug the children
+            box = tk.Frame(inner, bg=T.SURFACE_HOVER, width=control_width)
             box.grid(row=row, column=1, sticky="e", pady=T.ROW_GAP)
             slider = Scale(
                 box, from_=from_, to=to, resolution=resolution,
                 variable=variable, command=command, showvalue=False,
-                length=control_width,
+                length=control_width, sliderrelief="flat",
+                width=10, sliderlength=18,
             )
-            slider.pack(fill="x", expand=True)
-            box.configure(height=slider.winfo_reqheight())
+            slider.pack(fill="x")
             # Column 1 hugs the control; column 0 takes the slack.
             inner.columnconfigure(1, weight=0)
             row += 1
@@ -2562,7 +2624,7 @@ class LyricsOverlay:
                 cjk_hint.grid_remove()
             save_config(self.cfg)
         SettingRow(
-            inner, self.tr("Plain line languages"),
+            inner, self.tr("Plain line"),
             OptionMenu(inner, plain_mode, *(self.tr(v) for v in PLAIN_LINE_MODES),
                        command=apply_plain_mode),
         ).grid(row=row, column=0, columnspan=2, sticky="ew")
@@ -2719,10 +2781,11 @@ class LyricsOverlay:
                 ("Center top", move_center_top),
                 ("Top-right", move_top_right),
                 ("Center bottom", move_center_bottom))):
-            pos_row.columnconfigure(i, weight=1, uniform="pos")
+            col, grid_row = i % 2, i // 2
+            pos_row.columnconfigure(col, weight=1, uniform="pos")
             PillButton(pos_row, text=self.tr(text), command=command,
                        variant="secondary", font=T.FONT_UI_SMALL,
-                       height=26).grid(row=0, column=i, sticky="ew", padx=4)
+                       height=26).grid(row=grid_row, column=col, sticky="ew", padx=4, pady=2)
         row += 1
 
         actions = tk.Frame(inner, bg=T.SURFACE)
@@ -2731,26 +2794,12 @@ class LyricsOverlay:
                    variant="secondary").pack(side="left", padx=(0, 8))
         PillButton(actions, text=self.tr("Close"), command=self._close_settings,
                    variant="primary").pack(side="left")
-        # Re-center once Tk has measured the full grid (no forced size: that
-        # clipped the lower rows).
-        def center_in_work_area():
-            keep = getattr(self, "_keep_settings_pos", None)
-            if keep:  # rebuilt (theme/language switch): stay put, don't re-center
-                self._keep_settings_pos = None
-                win.geometry(f"+{keep[0]}+{keep[1]}")
-                return
-            wl, wt, wr, wb = get_work_area(sw, sh)
-            x = max(wl, (wl + wr - win.winfo_width()) // 2)
-            y = max(wt, (wt + wb - win.winfo_height()) // 2)
-            win.geometry(f"+{x}+{y}")
-
-        # Wait for the first map: before it Tk reports a 1x1 window.
-        win.after(100, center_in_work_area)
 
     def _close_panel(self):
         if self.panel_win is not None:
             self.panel_win.destroy()
             self.panel_win = None
+            self.panel_notebook = None
             self.panel_track_var = None
 
     def _open_control_panel(self):
@@ -2766,62 +2815,118 @@ class LyricsOverlay:
         win.configure(bg=T.BG_APP)
         win.resizable(False, False)
         win.attributes("-topmost", False)
-        win.geometry("+16+110")
+        win.geometry("516x599+16+110")
         win.protocol("WM_DELETE_WINDOW", self._close_panel)
 
         container = tk.Frame(win, bg=T.BG_APP)
         container.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        # Header card: app name + current track. Kept tight so the whole
-        # window stays small — the buttons do not need to be tiny for that.
-        header = Card(container, padding=8)
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Liwer.TNotebook", background=T.BG_APP, borderwidth=0)
+        style.configure("Liwer.TNotebook.Tab", background=T.SURFACE,
+                        foreground=T.TEXT_MUTED, padding=(12, 6), font=T.FONT_BUTTON)
+        style.map("Liwer.TNotebook.Tab",
+                  background=[("selected", T.ACCENT)],
+                  foreground=[("selected", T.INK)])
+
+        notebook = ttk.Notebook(container, style="Liwer.TNotebook", height=537)
+        notebook.pack(fill=tk.BOTH, expand=True)
+        self.panel_notebook = notebook
+
+        # Tab 1: the old control panel, unchanged apart from living in a tab.
+        controls = tk.Frame(notebook, bg=T.BG_APP)
+        notebook.add(controls, text=self.tr("Play"))
+
+        play_content = tk.Frame(controls, bg=T.BG_APP)
+        play_content.pack(expand=True)
+
+        header = Card(play_content, padding=8)
         header.pack(fill=tk.X, pady=(0, 6))
         hi = header._inner
         tk.Label(hi, text="Liwer", bg=T.SURFACE, fg=T.ACCENT,
                  font=PANEL_TITLE_FONT).pack(anchor="w")
         self.panel_track_var = tk.StringVar(
             value=getattr(self, "_panel_track_text", None) or self.tr("No music playing"))
-        tk.Label(hi, textvariable=self.panel_track_var, bg=T.SURFACE, fg=T.TEXT_MUTED,
-                 font=T.FONT_UI, wraplength=PANEL_WIDTH - 50, justify="left").pack(
-            anchor="w", pady=(4, 0)
-        )
+        track_label = tk.Label(hi, textvariable=self.panel_track_var, bg=T.SURFACE,
+                               fg=T.TEXT_MUTED, font=T.FONT_UI, justify="left")
+        track_label.pack(anchor="w", pady=(4, 0))
 
-        # Fixed content width so the button rows can stretch edge to edge.
-        tk.Frame(container, bg=T.BG_APP, width=PANEL_WIDTH, height=1).pack()
+        width_spacer = tk.Frame(play_content, bg=T.BG_APP, height=1)
+        width_spacer.pack()
 
         def button_row(specs, uniform, pady, height, font):
-            frame = tk.Frame(container, bg=T.BG_APP)
+            frame = tk.Frame(play_content, bg=T.BG_APP)
             frame.pack(fill=tk.X, pady=pady)
             last = len(specs) - 1
             for i, (text, command, variant) in enumerate(specs):
                 frame.columnconfigure(i, weight=1, uniform=uniform)
-                PillButton(frame, text=text, command=command, variant=variant,
-                           height=height, font=font).grid(
+                cls = RoundedButton if variant == "primary" else PillButton
+                cls(frame, text=text, command=command, variant=variant,
+                    height=height, font=font).grid(
                     row=0, column=i, sticky="ew",
                     padx=(0 if i == 0 else 4, 0 if i == last else 4))
 
-        # Primary actions: three equal buttons spanning the full width
         button_row([
             (self.tr("Settings"), self._open_settings, "primary"),
             (self.tr("Play/Pause"), self.toggle_play_pause, "primary"),
             (self.tr("Skip"), self.skip_track, "primary"),
-        ], "prim", (0, 6), 44, PANEL_BTN_PRIMARY)
+        ], "prim", (0, 6), 36, PANEL_BTN_PRIMARY)
 
-        # Secondary actions. No Quit here: it stays on the overlay's right-click
-        # menu, the tray menu and Esc.
+        # No Quit here: it stays on the overlay's right-click menu, tray and Esc.
         button_row([
             (self.tr("Hide / Show"), self.toggle_visibility, "secondary"),
             (self.tr("Min. tray"), self._minimize_to_tray, "secondary"),
-        ], "sec", (0, 8), 36, PANEL_BTN_SECONDARY)
+        ], "sec", (0, 6), 32, PANEL_BTN_SECONDARY)
 
         show_panel = tk.BooleanVar(value=bool(self.cfg.get("show_control_panel", True)))
         def apply_show_panel():
             self.cfg["show_control_panel"] = bool(show_panel.get())
             save_config(self.cfg)
         Toggle(
-            container, self.tr("Show this panel on startup"), variable=show_panel,
+            play_content, self.tr("Show this panel on startup"), variable=show_panel,
             command=apply_show_panel,
-        ).pack(anchor="w", pady=(4, 2))
+        ).pack(anchor="center", pady=(4, 2))
+
+        # Tab 2: Settings, scrollable so the unified window stays a sane height.
+        settings = tk.Frame(notebook, bg=T.BG_APP)
+        notebook.add(settings, text=self.tr("Settings"))
+        canvas = tk.Canvas(settings, bg=T.BG_APP, highlightthickness=0)
+        scroll = ttk.Scrollbar(settings, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        host = tk.Frame(canvas, bg=T.BG_APP)
+        canvas_host = canvas.create_window((0, 0), window=host, anchor="nw")
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(canvas_host, width=e.width))
+        host.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
+        def scroll_settings(event):
+            num = getattr(event, "num", 0)
+            up = (num == 4) if num in (4, 5) else event.delta > 0
+            canvas.yview_scroll(-1 if up else 1, "units")
+
+        def bind_mouse_scroll(widget):
+            widget.bind("<MouseWheel>", scroll_settings, add="+")
+            if not IS_WIN:
+                widget.bind("<Button-4>", scroll_settings, add="+")
+                widget.bind("<Button-5>", scroll_settings, add="+")
+            for child in widget.winfo_children():
+                bind_mouse_scroll(child)
+
+        canvas.bind("<MouseWheel>", scroll_settings)
+        if not IS_WIN:
+            canvas.bind("<Button-4>", scroll_settings)
+            canvas.bind("<Button-5>", scroll_settings)
+        self._build_settings_tab(host, win)
+        bind_mouse_scroll(host)
+        # Match the controls tab to the settings tab's real width, so dropping
+        # Friends doesn't leave the old oversized spacer behind.
+        win.update_idletasks()
+        panel_width = host.winfo_reqwidth()
+        track_label.configure(wraplength=panel_width - 50)
+        width_spacer.configure(width=panel_width)
+        self._settings_tab_index = notebook.index(settings)
+        notebook.select(0)
 
     def _update_panel_track(self, text):
         self._panel_track_text = text
@@ -2838,9 +2943,13 @@ class LyricsOverlay:
             pass
 
     def toggle_play_pause(self):
+        if not IS_WIN:
+            return self.media.control("play-pause")
         self._send_media_key(0xB3)
 
     def skip_track(self):
+        if not IS_WIN:
+            return self.media.control("next")
         self._send_media_key(0xB0)
 
     def _apply_plain_font(self):
@@ -2982,13 +3091,15 @@ class LyricsOverlay:
         self._tray_thread.start()
 
     def _minimize_to_tray(self):
-        """Hide the panels into the notification area; tray icon stays reachable."""
-        for win in (self.panel_win, self.settings_win):
-            try:
-                if win is not None and win.winfo_exists():
-                    win.withdraw()
-            except Exception:
-                pass
+        """Hide the panel into the notification area; tray icon stays reachable."""
+        try:
+            if self.panel_win is not None and self.panel_win.winfo_exists():
+                if TRAY_AVAILABLE and self._tray_icon is not None:
+                    self.panel_win.withdraw()
+                else:  # tray nggak ada (mis. GNOME tanpa AppIndicator)
+                    self.panel_win.iconify()
+        except Exception:
+            pass
 
     def _poll_tray(self):
         try:
@@ -3034,7 +3145,7 @@ class LyricsOverlay:
         """
         fallback = max(8, int(round(self.cfg.get("font_size", 14) * 96 / 72)))
         f = getattr(self, "font_active", None)
-        if f is None or not TRAY_AVAILABLE or not path:
+        if f is None or not PIL_AVAILABLE or not path:
             return fallback
         try:
             sample = "MW@#il1Hello world"
@@ -3055,6 +3166,8 @@ class LyricsOverlay:
 
     def _pil_font_path(self, family, bold=False, script=""):
         """Resolve a Windows font file, including the correct bold face."""
+        if not IS_WIN:
+            return _pl.pil_font_path(family, bold, script)
         fname = _SCRAMBLE_FONT_FILES.get(family, "arial.ttf")
         font_dir = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
         if script:
@@ -3085,9 +3198,9 @@ class LyricsOverlay:
         the point value directly made the karaoke text look like ants. The size
         is calibrated against Tk's own ``measure()`` so it matches exactly.
         """
-        if not TRAY_AVAILABLE:
+        if not PIL_AVAILABLE:
             return None
-        family = self.cfg.get("font_family", "Segoe UI Variable Text")
+        family = self.cfg.get("font_family", UI_FONT)
         bold = str(self.cfg.get("font_weight", "bold")).lower() == "bold"
         script = _font_script(text)
         # Font calibration is disk I/O + text measuring; the 60fps fall loop
@@ -3143,7 +3256,7 @@ class LyricsOverlay:
         font comes from the REAL text: choosing it from the scrambled ASCII made
         CJK lines flip fonts mid-animation. Glyphs are deterministic per `tick`,
         so redraws inside one tick are stable."""
-        if not TRAY_AVAILABLE:
+        if not PIL_AVAILABLE:
             return None
         words = (full_text or "").split()
         if not words:
@@ -3250,7 +3363,7 @@ class LyricsOverlay:
         """Draw the first `revealed` words; each may sit above its resting
         spot (`offsets[i] < 0`) so it looks like it is falling into place.
         Drawn straight (no tilt) so the text stays full size and readable."""
-        if not TRAY_AVAILABLE:
+        if not PIL_AVAILABLE:
             return None
         visible = list(words[:revealed])
         if not visible:
@@ -3697,6 +3810,8 @@ class LyricsOverlay:
 _single_instance_mutex = None
 
 def acquire_single_instance():
+    if not IS_WIN:
+        return _pl.acquire_single_instance()
     global _single_instance_mutex
     try:
         kernel32 = ctypes.windll.kernel32
@@ -3712,11 +3827,10 @@ def acquire_single_instance():
     return True
 
 def main():
-    if sys.platform != "win32":
-        print("Liwer cuma jalan di Windows (butuh media session).")
-        sys.exit(1)
-
     if not acquire_single_instance():
+        if not IS_WIN:
+            _pl.notify("Liwer", "Liwer sudah jalan. Buka panelnya lewat ikon tray, atau tutup dulu yang lama.")
+            sys.exit(0)
         try:
             ctypes.windll.user32.MessageBoxW(
                 0,

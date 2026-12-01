@@ -3,10 +3,6 @@
 Pure tkinter + Pillow only — no new dependencies. Every widget below is a
 drop-in replacement for the default Tk look used by the settings and control
 panel windows.
-
-Backgrounds: widgets that sit on a card or window take that parent's
-background (see _bg_of) instead of a fixed token. Hard-coding BG_APP inside a
-SURFACE card was invisible in dark but painted patchy boxes in light.
 """
 
 from __future__ import annotations
@@ -14,19 +10,13 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from PIL import Image, ImageDraw, ImageTk
+
 from . import theme as T
 
 
-def _bg_of(parent) -> str:
-    """Background of the container a widget is placed in."""
-    try:
-        return parent.cget("bg")
-    except Exception:
-        return T.BG_APP
-
-
 def apply_window_style(win: tk.Toplevel | tk.Tk) -> None:
-    """Apply the base look to a window."""
+    """Apply the base dark look to a window."""
     win.configure(bg=T.BG_APP)
 
 
@@ -35,7 +25,7 @@ def section_header(parent, text: str) -> tk.Label:
     lbl = tk.Label(
         parent,
         text=text,
-        bg=_bg_of(parent),
+        bg=T.BG_APP,
         fg=T.ACCENT,
         font=T.FONT_SECTION,
     )
@@ -65,18 +55,14 @@ class Card(tk.Frame):
 
 
 class PillButton(tk.Button):
-    """Flat pill-style button with primary / secondary / danger / ghost variants."""
+    """Flat pill-style button with primary / danger variants."""
 
-    @staticmethod
-    def _variants(parent_bg):
-        # (fill, text, hover fill). Text color never changes on hover: the old
-        # tuple swapped it to a near-background color, so labels vanished.
-        return {
-            "primary": (T.ACCENT, T.INK, T.ACCENT_HOVER),
-            "secondary": (T.SURFACE_HOVER, T.TEXT, T.BORDER),
-            "danger": (T.DANGER, T.INK, T.DANGER_HOVER),
-            "ghost": (parent_bg, T.TEXT_MUTED, T.SURFACE_HOVER),
-        }
+    VARIANTS = {
+        "primary": (T.ACCENT, T.INK, T.ACCENT_HOVER, T.ACCENT_ACTIVE),
+        "secondary": (T.SURFACE_HOVER, T.TEXT, T.BORDER, T.SURFACE_HOVER),
+        "danger": (T.DANGER, T.INK, T.DANGER_HOVER, T.DANGER_HOVER),
+        "ghost": (T.BG_APP, T.TEXT_MUTED, T.SURFACE_HOVER, T.BORDER),
+    }
 
     def __init__(
         self,
@@ -89,37 +75,110 @@ class PillButton(tk.Button):
         font=None,
         **kwargs,
     ):
-        variants = self._variants(_bg_of(parent))
-        bg, fg, hover = variants.get(variant, variants["primary"])
+        bg, fg, active_bg, active_fg = self.VARIANTS.get(
+            variant, self.VARIANTS["primary"]
+        )
         super().__init__(
             parent,
             text=text,
             command=command,
             bg=bg,
             fg=fg,
-            activebackground=hover,
-            activeforeground=fg,
+            activebackground=active_bg,
+            activeforeground=active_fg,
             relief="flat",
             bd=0,
             highlightthickness=0,
             font=font or T.FONT_BUTTON,
             cursor="hand2",
             width=width,
-            height=1,
-            # Tk's height is in text lines, not pixels; pad to the requested px.
-            pady=max(0, (height - 28) // 2),
+            height=max(1, height // 10),  # Tk button height is in text lines
             **kwargs,
         )
         self._variant = variant
-        self._colors = (bg, fg, hover)
+        self._colors = (bg, fg, active_bg, active_fg)
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
 
     def _on_enter(self, _event):
-        self.configure(bg=self._colors[2])
+        self.configure(bg=self._colors[2], fg=self._colors[3])
 
     def _on_leave(self, _event):
-        self.configure(bg=self._colors[0])
+        self.configure(bg=self._colors[0], fg=self._colors[1])
+
+
+class RoundedButton(tk.Canvas):
+    """Anti-aliased rounded button for accent-colored actions (no native border)."""
+
+    VARIANTS = PillButton.VARIANTS
+
+    def __init__(
+        self,
+        parent,
+        text: str = "",
+        command=None,
+        variant: str = "primary",
+        width: int | None = None,
+        height: int = T.BUTTON_HEIGHT,
+        font=None,
+        radius: int = 12,
+        **kwargs,
+    ):
+        try:
+            parent_bg = parent.cget("bg")
+        except Exception:
+            parent_bg = T.BG_APP
+        super().__init__(
+            parent,
+            width=width or 10,
+            height=height,
+            bg=parent_bg,
+            highlightthickness=0,
+            bd=0,
+            **kwargs,
+        )
+        self._text = text
+        self._command = command
+        self._colors = self.VARIANTS.get(variant, self.VARIANTS["primary"])
+        self._font = font or T.FONT_BUTTON
+        self._radius = radius
+        self._fill = self._colors[0]
+        self._photo = None
+        self._bg_item = self.create_image(0, 0, anchor="nw")
+        self._text_item = self.create_text(
+            0, 0, text=text, font=self._font, fill=self._colors[1]
+        )
+        self.bind("<Configure>", self._draw)
+        self.bind("<Enter>", lambda _e: self._set_fill(self._colors[2], self._colors[3]))
+        self.bind("<Leave>", lambda _e: self._set_fill(self._colors[0], self._colors[1]))
+        self.bind("<Button-1>", lambda _e: self._set_fill(self._colors[3], self._colors[1]))
+        self.bind("<ButtonRelease-1>", self._on_release)
+
+    def _set_fill(self, fill, fg):
+        self._fill = fill
+        self.itemconfigure(self._text_item, fill=fg)
+        self._draw()
+
+    def _draw(self, _event=None):
+        w = max(1, self.winfo_width())
+        h = max(1, self.winfo_height())
+        scale = 4
+        img = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        radius = min(self._radius, h // 2, w // 2) * scale
+        draw.rounded_rectangle(
+            (0, 0, w * scale - 1, h * scale - 1), radius=radius, fill=self._fill
+        )
+        img = img.resize((w, h), Image.Resampling.LANCZOS)
+        self._photo = ImageTk.PhotoImage(img)
+        self.itemconfigure(self._bg_item, image=self._photo)
+        self.coords(self._text_item, w / 2, h / 2)
+
+    def _on_release(self, event):
+        self._set_fill(self._colors[0], self._colors[1])
+        if 0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height():
+            if self._command:
+                self._command()
 
 
 class Toggle(tk.Checkbutton):
@@ -133,21 +192,20 @@ class Toggle(tk.Checkbutton):
         command=None,
         **kwargs,
     ):
-        bg = _bg_of(parent)
+        kwargs.setdefault("font", T.FONT_BUTTON)
         super().__init__(
             parent,
             text=text,
             variable=variable,
             command=command,
-            bg=bg,
+            bg=T.BG_APP,
             fg=T.TEXT,
-            selectcolor=T.FIELD_BG,
-            activebackground=bg,
+            selectcolor=T.SURFACE,
+            activebackground=T.BG_APP,
             activeforeground=T.TEXT,
             relief="flat",
             bd=0,
             highlightthickness=0,
-            font=T.FONT_BUTTON,
             cursor="hand2",
             **kwargs,
         )
@@ -157,12 +215,11 @@ class SettingRow(tk.Frame):
     """Label + control on one grid row, with consistent spacing."""
 
     def __init__(self, parent, label: str, control: tk.Widget, pady: int = T.ROW_GAP):
-        bg = _bg_of(parent)
-        super().__init__(parent, bg=bg)
+        super().__init__(parent, bg=T.BG_APP)
         self.label = tk.Label(
             self,
             text=label,
-            bg=bg,
+            bg=T.BG_APP,
             fg=T.TEXT,
             font=T.FONT_BUTTON,
             anchor="w",
@@ -170,66 +227,55 @@ class SettingRow(tk.Frame):
         self.label.pack(side=tk.LEFT, anchor="w")
         self.control = control
         control.pack(in_=self, side=tk.RIGHT, anchor="e")
-        # Control is created as a sibling of this frame; raise it or the
-        # frame's opaque background hides it completely.
+        # Control is created before this row, so the row paints over it unless
+        # the control is raised: without this every dropdown looks missing.
         control.lift()
 
 
-class OptionMenu(tk.Menubutton):
-    """A real dropdown button: shows the current value and an arrow."""
+class OptionMenu(tk.OptionMenu):
+    """Themed OptionMenu — keeps the default Tk dropdown but dresses it up."""
 
-    def __init__(self, parent, variable, *values, command=None, width: int = 22,
+    def __init__(self, parent, variable, *values, command=None, width: int = 26,
                  font=None, **kwargs):
-        font = font or T.FONT_BUTTON
         super().__init__(
             parent,
-            textvariable=variable,
-            indicatoron=True,
-            direction="right",
-            relief="flat",
-            bg=T.SURFACE_HOVER,
-            fg=T.TEXT,
-            activebackground=T.BORDER,
-            activeforeground=T.TEXT,
-            highlightthickness=1,
-            highlightbackground=T.CONTROL_EDGE,
-            highlightcolor=T.CONTROL_EDGE,
-            bd=0,
-            font=font,
-            width=width,
-            cursor="hand2",
+            variable,
+            *values,
+            command=command,
             **kwargs,
         )
-        menu = tk.Menu(
-            self, tearoff=0, bg=T.SURFACE, fg=T.TEXT,
-            activebackground=T.ACCENT, activeforeground=T.INK,
+        font = font or T.FONT_BUTTON
+        self.configure(
+            bg=T.SURFACE,
+            fg=T.TEXT,
             font=font,
         )
-        for value in values:
-            menu.add_radiobutton(
-                label=value, variable=variable, value=value,
-                command=(lambda v=value: command(v)) if command else None,
-            )
-        self.configure(menu=menu)
+        menu = self.nametowidget(self["menu"])
+        menu.configure(
+            bg=T.SURFACE,
+            fg=T.TEXT,
+            activebackground=T.ACCENT,
+            activeforeground=T.INK,
+            bd=0,
+            relief="flat",
+            font=font,
+        )
 
 
 class Scale(tk.Scale):
-    """Themed horizontal scale: compact, not a full-width empty box."""
+    """Themed horizontal scale."""
 
-    def __init__(self, parent, length: int = 160, **kwargs):
+    def __init__(self, parent, **kwargs):
+        kwargs.setdefault("font", T.FONT_BUTTON)
+        kwargs.setdefault("bg", T.BORDER)
+        kwargs.setdefault("troughcolor", T.SURFACE_HOVER)
         super().__init__(
             parent,
             orient="horizontal",
-            bg=T.SLIDER,
             fg=T.TEXT,
-            troughcolor=T.SURFACE_HOVER,
             activebackground=T.ACCENT,
             highlightthickness=0,
             bd=0,
-            sliderlength=20,
-            width=14,
-            length=length,
-            font=T.FONT_UI_SMALL,
             **kwargs,
         )
 
@@ -237,18 +283,17 @@ class Scale(tk.Scale):
 class Entry(tk.Entry):
     """Themed single-line entry."""
 
-    def __init__(self, parent, font=None, **kwargs):
+    def __init__(self, parent, **kwargs):
+        kwargs.setdefault("font", T.FONT_BUTTON)
         super().__init__(
             parent,
-            bg=T.FIELD_BG,
+            bg=T.SURFACE,
             fg=T.TEXT,
             insertbackground=T.TEXT,
             highlightbackground=T.BORDER,
-            highlightcolor=T.ACCENT,
             highlightthickness=1,
             bd=0,
             relief="flat",
-            font=font or T.FONT_BUTTON,
             **kwargs,
         )
 

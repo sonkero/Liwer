@@ -6,6 +6,10 @@ control panel share one look without pulling in new dependencies.
 
 from __future__ import annotations
 
+import sys
+
+_UI = "Segoe UI Variable Text" if sys.platform == "win32" else "Sans"
+
 # ---------------------------------------------------------------------------
 # Palette (dark-first, aesthetic)
 # ---------------------------------------------------------------------------
@@ -100,12 +104,12 @@ def set_ui_theme(name: str) -> None:
 # ---------------------------------------------------------------------------
 # Typography
 # ---------------------------------------------------------------------------
-FONT_UI = ("Segoe UI Variable Text", 10)
-FONT_UI_BOLD = ("Segoe UI Variable Text", 10, "bold")
-FONT_UI_SMALL = ("Segoe UI Variable Text", 9)
-FONT_SECTION = ("Segoe UI Variable Text", 10, "bold")
-FONT_BUTTON = ("Segoe UI Variable Text", 10)
-FONT_TITLE = ("Segoe UI Variable Text", 12, "bold")
+FONT_UI = (_UI, 10)
+FONT_UI_BOLD = (_UI, 10, "bold")
+FONT_UI_SMALL = (_UI, 9)
+FONT_SECTION = (_UI, 10, "bold")
+FONT_BUTTON = (_UI, 10)
+FONT_TITLE = (_UI, 12, "bold")
 
 # ---------------------------------------------------------------------------
 # Layout metrics

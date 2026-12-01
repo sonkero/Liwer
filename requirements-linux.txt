@@ -1,0 +1,6 @@
+pystray
+Pillow
+requests
+pykakasi
+pypinyin
+korean-romanizer
