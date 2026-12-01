@@ -3,7 +3,7 @@ name: Build Linux
 on:
   workflow_dispatch:
   push:
-       branches: [linux]
+    branches: [linux]
     tags: ["v*"]
 
 permissions:
